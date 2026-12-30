@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My medicines</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+body{margin:0 auto;max-width:640px;padding:16px;font:18px/1.45 system-ui,sans-serif;background:#fff;color:#14213d}
+input,select,button{font:inherit;padding:10px;border:2px solid #8a93a8;border-radius:6px;box-sizing:border-box;max-width:100%}
+button{background:#14213d;color:#fff;cursor:pointer}
+fieldset{border:2px solid #c5cad6;border-radius:8px;margin:12px 0}
+fieldset input[type=text]{width:100%;margin-bottom:8px}
+label{display:inline-block;margin:4px 12px 4px 0}
+section{border-left:12px solid;padding:4px 14px;margin:20px 0}
+section h2{font-size:32px;margin:0}
+section p{font-size:26px;margin:12px 0}
+small{display:block;font-size:20px}
+.stop{border:4px solid #b00020;color:#b00020;padding:12px;font-size:24px}
+#qr svg{width:100%;max-width:360px;height:auto}
+@media print{button,form{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TIMES = [['m','Morning','#e09f00'],['a','Afternoon','#d1495b'],['n','Night','#30409a']];
+
+function form() {
+  app.innerHTML = `<h1>Discharge medicines</h1>
+  <p>For hospital staff. Use made-up patients for testing.</p>
+  <form id="f">
+    <input name="patient" placeholder="Patient name" required>
+    <div id="meds"></div>
+    <button type="button" id="add">Add medicine</button>
+    <p><input name="stop" placeholder="Medicines to stop (optional)" style="width:100%"></p>
+    <button>Create QR code</button>
+  </form>
+  <div id="out"></div>`;
+  const meds = document.getElementById('meds');
+  const add = () => meds.insertAdjacentHTML('beforeend', `<fieldset>
+    <input type="text" class="name" placeholder="Medicine and strength" required>
+    <input type="text" class="dose" placeholder="How much (e.g. 1 tablet)" required>
+    ${TIMES.map(t => `<label><input type="checkbox" class="${t[0]}"> ${t[1]}</label>`).join('')}
+    <select class="food"><option>After food</option><option>Before food</option><option>Any time</option></select>
+    <input type="number" class="days" min="1" placeholder="Days" required>
+    <button type="button" class="remove">Remove</button>
+  </fieldset>`);
+  add();
+  document.getElementById('add').onclick = add;
+  meds.onclick = e => {
+    if (!e.target.classList.contains('remove')) return;
+    if (meds.children.length === 1) return alert('Keep at least one medicine.');
+    e.target.closest('fieldset').remove();
+    document.getElementById('out').innerHTML = '';
+  };
+  const f = document.getElementById('f'), out = document.getElementById('out');
+  f.oninput = () => out.innerHTML = '';   // never show an outdated QR
+  f.onsubmit = e => {
+    e.preventDefault();
+    const list = [...meds.children].map(b => {
+      const v = c => b.querySelector('.' + c);
+      return {name:v('name').value, dose:v('dose').value, food:v('food').value, days:v('days').value,
+              m:v('m').checked, a:v('a').checked, n:v('n').checked};
+    });
+    if (list.some(x => !x.m && !x.a && !x.n)) return alert('Choose a time for every medicine.');
+    const data = {p:f.elements.patient.value, s:f.elements.stop.value, d:new Date().toLocaleDateString('en-IN'), list};
+    const url = location.href.split('#')[0] + '#' + encodeURIComponent(JSON.stringify(data));
+    try {
+      const qr = qrcode(0, 'L');
+      qr.addData(url);
+      qr.make();
+      out.innerHTML = `<div id="qr">${qr.createSvgTag(4, 16)}</div><p><a href="${esc(url)}" target="_blank">Preview patient view</a></p>`;
+    } catch (err) {
+      out.textContent = 'Could not create the QR code. Check your internet connection or shorten the list.';
+    }
+  };
+}
+
+function patient(data) {
+  app.innerHTML = `<h1>Medicines for ${esc(data.p)}</h1><p>Given on ${esc(data.d)}</p>` +
+    (data.s ? `<div class="stop"><b>Stop taking:</b> ${esc(data.s)}</div>` : '') +
+    TIMES.map(([k, label, colour]) => {
+      const meds = data.list.filter(x => x[k]);
+      return meds.length ? `<section style="border-color:${colour}"><h2>${label}</h2>` +
+        meds.map(x => `<p><b>${esc(x.name)}</b><small>${esc(x.dose)}, ${esc(x.food.toLowerCase())}, for ${esc(x.days)} days</small></p>`).join('') +
+        `</section>` : '';
+    }).join('') +
+    `<p>If anything here differs from your doctor's sheet, ask the hospital before taking it.</p>
+     <button onclick="print()">Print</button>`;
+}
+
+function render() {
+  if (!location.hash) return form();
+  try { patient(JSON.parse(decodeURIComponent(location.hash.slice(1)))); }
+  catch (e) { app.textContent = 'This code could not be read. Ask the hospital for a new one.'; }
+}
+addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
