@@ -70,8 +70,16 @@ function form() {
               m:v('m').checked, a:v('a').checked, n:v('n').checked};
     });
     if (list.some(x => !x.m && !x.a && !x.n)) return alert('Choose a time for every medicine.');
-    const data = {p:f.elements.patient.value, s:f.elements.stop.value, d:new Date().toLocaleDateString('en-IN'), list};
+    const data = {p:f.elements.patient.value, s:f.elements.stop.value, d:new Date().toLocaleDateString('en-IN'), list, t:new Date().toLocaleDateString('en-CA')};
     const url = location.href.split('#')[0] + '#' + encodeURIComponent(JSON.stringify(data));
+    const slots = x => TIMES.filter(t => x[t[0]]).map(t => t[1]).join(', ');
+    out.innerHTML = `<section style="border-color:#e09f00"><h2>Check before creating</h2>
+      <p><b>${esc(data.p)}</b></p>` +
+      list.map(x => `<p><b>${esc(x.name)}</b><small>${esc(x.dose)} · ${slots(x)} · ${esc(x.food)} · ${esc(x.days)} days</small></p>`).join('') +
+      `<p>Stop: <b>${esc(data.s || 'nothing')}</b></p>
+      <button type="button" id="ok">All correct, create QR code</button></section>`;
+    out.scrollIntoView();
+    document.getElementById('ok').onclick = () => {
     try {
       const qr = qrcode(0, 'L');
       qr.addData(url);
@@ -80,6 +88,7 @@ function form() {
     } catch (err) {
       out.textContent = 'Could not create the QR code. Check your internet connection or shorten the list.';
     }
+    };
   };
 }
 
@@ -93,6 +102,28 @@ const LANG = {
 };
 const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+const REM = {en:'Add reminders', kn:'ನೆನಪೋಲೆ ಸೇರಿಸಿ', hi:'रिमाइंडर जोड़ें', ta:'நினைவூட்டல் சேர்', te:'రిమైండర్ జోడించు'};
+
+function calendar(data) {
+  const clock = {m:'080000', a:'140000', n:'200000'};
+  const clean = v => String(v).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' ');
+  const start = (data.t || new Date().toLocaleDateString('en-CA')).replace(/-/g, '');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//medicine-schedule//EN'];
+  data.list.forEach((x, i) => TIMES.forEach(([k]) => {
+    if (!x[k]) return;
+    const title = clean(`${x.name}: ${x.dose} (${x.food})`);
+    lines.push('BEGIN:VEVENT', `UID:${stamp}-${i}${k}@medicine-schedule`, `DTSTAMP:${stamp}`,
+      `DTSTART:${start}T${clock[k]}`, 'DURATION:PT10M', `RRULE:FREQ=DAILY;COUNT=${parseInt(x.days, 10) || 1}`,
+      `SUMMARY:${title}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+  }));
+  lines.push('END:VCALENDAR');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], {type:'text/calendar'}));
+  a.download = 'medicines.ics';
+  a.click();
+}
 
 function patient(data) {
   const code = LANG[load('lang')] ? load('lang') : 'en';
@@ -111,7 +142,8 @@ function patient(data) {
         meds.map((x, j) => `<label><input type="checkbox" data-id="${k}${j}"><span><b>${esc(x.name)}</b><small>${esc(x.dose)} · ${food[x.food] || esc(x.food)} · ${days}: ${esc(x.days)}</small></span></label>`).join('') +
         `</section>` : '';
     }).join('') +
-    `<p>${warn}</p><button onclick="print()">${print_}</button>`;
+    `<p>${warn}</p><button id="cal">⏰ ${REM[code]}</button><button onclick="print()">${print_}</button>`;
+  document.getElementById('cal').onclick = () => calendar(data);
 
   app.querySelectorAll('input[data-id]').forEach(b => {
     b.checked = load(day + b.dataset.id) === '1';
