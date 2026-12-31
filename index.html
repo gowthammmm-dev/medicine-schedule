@@ -6,19 +6,23 @@
 <title>My medicines</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
-body{margin:0 auto;max-width:640px;padding:16px;font:18px/1.45 system-ui,sans-serif;background:#fff;color:#14213d}
-input,select,button{font:inherit;padding:10px;border:2px solid #8a93a8;border-radius:6px;box-sizing:border-box;max-width:100%}
-button{background:#14213d;color:#fff;cursor:pointer}
-fieldset{border:2px solid #c5cad6;border-radius:8px;margin:12px 0}
+body{margin:0 auto;max-width:640px;padding:16px;font:18px/1.45 system-ui,sans-serif;background:#f2f6f8;color:#14213d}
+h1{background:#0f6b6e;color:#fff;padding:18px;border-radius:14px;font-size:28px}
+input,select,button{font:inherit;padding:12px;border:2px solid #b8c4cc;border-radius:10px;box-sizing:border-box;max-width:100%;background:#fff;color:#14213d}
+button{background:#0f6b6e;border-color:#0f6b6e;color:#fff;cursor:pointer;margin:0 6px 6px 0}
+button.remove{background:#fff;color:#b00020;border-color:#b00020}
+fieldset{background:#fff;border:0;border-radius:14px;margin:12px 0;box-shadow:0 2px 8px #0002}
 fieldset input[type=text]{width:100%;margin-bottom:8px}
 label{display:inline-block;margin:4px 12px 4px 0}
-section{border-left:12px solid;padding:4px 14px;margin:20px 0}
-section h2{font-size:32px;margin:0}
-section p{font-size:26px;margin:12px 0}
-small{display:block;font-size:20px}
-.stop{border:4px solid #b00020;color:#b00020;padding:12px;font-size:24px}
+section{background:#fff;border-left:12px solid;border-radius:14px;padding:12px 16px;margin:18px 0;box-shadow:0 2px 8px #0002}
+section h2{font-size:1.7em;margin:0}
+section label{display:flex;gap:14px;align-items:center;font-size:1.4em;margin:14px 0}
+section input{width:32px;height:32px;flex:none}
+small{display:block;font-size:.8em}
+.stop{background:#fff;border:4px solid #b00020;border-radius:14px;color:#b00020;padding:12px;font-size:1.3em}
+.big{font-size:23px}
 #qr svg{width:100%;max-width:360px;height:auto}
-@media print{button,form{display:none}}
+@media print{button,select,form{display:none}}
 </style>
 </head>
 <body>
@@ -79,17 +83,49 @@ function form() {
   };
 }
 
+// Order: title, given, stop, morning, afternoon, night, after food, before food, any time, days, warning, read, size, print
+const LANG = {
+ en:['English','en-IN','Medicines for','Given on','Stop taking','Morning','Afternoon','Night','After food','Before food','Any time','Days','If this differs from your doctor\u2019s sheet, ask the hospital.','Read aloud','Bigger text','Print'],
+ kn:['ಕನ್ನಡ','kn-IN','ಔಷಧಿಗಳು','ನೀಡಿದ ದಿನ','ಇದನ್ನು ನಿಲ್ಲಿಸಿ','ಬೆಳಿಗ್ಗೆ','ಮಧ್ಯಾಹ್ನ','ರಾತ್ರಿ','ಊಟದ ನಂತರ','ಊಟದ ಮೊದಲು','ಯಾವಾಗ ಬೇಕಾದರೂ','ದಿನಗಳು','ವೈದ್ಯರ ಚೀಟಿಗಿಂತ ಭಿನ್ನವಾಗಿದ್ದರೆ ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಕೇಳಿ.','ಓದಿ ಹೇಳಿ','ದೊಡ್ಡ ಅಕ್ಷರ','ಮುದ್ರಿಸಿ'],
+ hi:['हिन्दी','hi-IN','दवाइयाँ','दिनांक','यह दवा बंद करें','सुबह','दोपहर','रात','खाने के बाद','खाने से पहले','कभी भी','दिन','डॉक्टर की पर्ची से अलग हो तो अस्पताल से पूछें।','पढ़कर सुनाएँ','बड़े अक्षर','प्रिंट करें'],
+ ta:['தமிழ்','ta-IN','மருந்துகள்','தேதி','இதை நிறுத்தவும்','காலை','மதியம்','இரவு','உணவுக்குப் பின்','உணவுக்கு முன்','எப்போது வேண்டுமானாலும்','நாட்கள்','மருத்துவர் சீட்டிலிருந்து மாறுபட்டால் மருத்துவமனையில் கேளுங்கள்.','வாசித்துக் காட்டு','பெரிய எழுத்து','அச்சிடு'],
+ te:['తెలుగు','te-IN','మందులు','తేదీ','ఇది ఆపండి','ఉదయం','మధ్యాహ్నం','రాత్రి','భోజనం తర్వాత','భోజనానికి ముందు','ఎప్పుడైనా','రోజులు','డాక్టర్ చీటీకి భిన్నంగా ఉంటే ఆసుపత్రిలో అడగండి.','చదివి వినిపించు','పెద్ద అక్షరాలు','ప్రింట్']
+};
+const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
 function patient(data) {
-  app.innerHTML = `<h1>Medicines for ${esc(data.p)}</h1><p>Given on ${esc(data.d)}</p>` +
-    (data.s ? `<div class="stop"><b>Stop taking:</b> ${esc(data.s)}</div>` : '') +
-    TIMES.map(([k, label, colour]) => {
+  const code = LANG[load('lang')] ? load('lang') : 'en';
+  const [, voice, title, given, stop, mo, af, ni, after, before, any, days, warn, read, size, print_] = LANG[code];
+  const food = {'After food':after, 'Before food':before, 'Any time':any};
+  const names = [mo, af, ni], icons = ['🌅','☀️','🌙'];
+  const day = new Date().toDateString() + location.hash;
+  app.innerHTML = `<h1>${title}: ${esc(data.p)}</h1>
+    <select id="lang">${Object.keys(LANG).map(c => `<option value="${c}" ${c === code ? 'selected' : ''}>${LANG[c][0]}</option>`).join('')}</select>
+    <button id="read">🔊 ${read}</button><button id="size">${size}</button>
+    <p>${given}: ${esc(data.d)}</p>` +
+    (data.s ? `<div class="stop"><b>✋ ${stop}:</b> ${esc(data.s)}</div>` : '') +
+    TIMES.map(([k, , colour], i) => {
       const meds = data.list.filter(x => x[k]);
-      return meds.length ? `<section style="border-color:${colour}"><h2>${label}</h2>` +
-        meds.map(x => `<p><b>${esc(x.name)}</b><small>${esc(x.dose)}, ${esc(x.food.toLowerCase())}, for ${esc(x.days)} days</small></p>`).join('') +
+      return meds.length ? `<section style="border-color:${colour}"><h2>${icons[i]} ${names[i]}</h2>` +
+        meds.map((x, j) => `<label><input type="checkbox" data-id="${k}${j}"><span><b>${esc(x.name)}</b><small>${esc(x.dose)} · ${food[x.food] || esc(x.food)} · ${days}: ${esc(x.days)}</small></span></label>`).join('') +
         `</section>` : '';
     }).join('') +
-    `<p>If anything here differs from your doctor's sheet, ask the hospital before taking it.</p>
-     <button onclick="print()">Print</button>`;
+    `<p>${warn}</p><button onclick="print()">${print_}</button>`;
+
+  app.querySelectorAll('input[data-id]').forEach(b => {
+    b.checked = load(day + b.dataset.id) === '1';
+    b.onchange = () => save(day + b.dataset.id, b.checked ? '1' : '0');
+  });
+  document.getElementById('lang').onchange = e => { speechSynthesis.cancel(); save('lang', e.target.value); patient(data); };
+  document.getElementById('size').onclick = () => document.body.classList.toggle('big');
+  document.getElementById('read').onclick = () => {
+    speechSynthesis.cancel();
+    const text = [...app.querySelectorAll('.stop, section h2, section label span')].map(x => x.innerText).join('. ');
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice;
+    speechSynthesis.speak(u);
+  };
 }
 
 function render() {
